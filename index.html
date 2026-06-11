@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#2563eb">
+<meta name="description" content="WordForge – Futuristic Notebook with AI Conversational Hub, TTS, and offline support">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="WordForge">
+<title>WordForge</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" onerror="window.QRCode=null;"></script>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div id="topbar">
+  <button class="icon-btn" id="menu-btn" title="Menu"><i class="fa fa-bars"></i></button>
+  <input type="text" id="doc-title" value="Untitled Document" autocomplete="off" spellcheck="false">
+  <button class="icon-btn" id="top-find-btn" title="Find &amp; Replace (Ctrl+F)"><i class="fa fa-magnifying-glass"></i></button>
+  <button class="icon-btn" id="ai-toggle-btn" title="AI Assistant (Ctrl+K)"><i class="fa fa-robot"></i></button>
+  <button class="icon-btn" id="docs-btn" title="My Documents"><i class="fa fa-folder-open"></i></button>
+  <button id="save-btn" class="icon-btn" title="Save (Ctrl+S)"><i class="fa fa-floppy-disk"></i> Save</button>
+  <button class="icon-btn" id="hub-dropdown-btn" title="English Learning Hub" style="color:#10b981;"><i class="fa fa-graduation-cap"></i></button>
+</div>
+
+<!-- HUB SIDEBAR -->
+<div id="hub-sidebar">
+  <div class="hub-sidebar-header">
+    <i class="fa fa-graduation-cap" style="color:#10b981;font-size:18px;"></i>
+    <span>Learning Hub</span>
+    <button class="modal-close" id="hub-sidebar-close"><i class="fa fa-xmark"></i></button>
+  </div>
+  <div class="hub-tabs">
+    <button class="hub-tab active" data-tab="conversation"><i class="fa fa-comments"></i> Conversation</button>
+    <button class="hub-tab" data-tab="monologue"><i class="fa fa-microphone"></i> Monologue</button>
+    <button class="hub-tab" data-tab="futuristic"><i class="fa fa-wand-magic-sparkles"></i> Futuristic</button>
+    <button class="hub-tab" data-tab="notebook"><i class="fa fa-book-open"></i> Notebook</button>
+  </div>
+
+  <!-- TAB: CONVERSATION PARTNER -->
+  <div class="hub-panel active" id="hub-panel-conversation">
+    <div class="hub-section-title"><i class="fa fa-robot" style="color:#10b981;"></i> AI Voice Conversation Partner</div>
+    <div id="conv-scenario-bar">
+      <label style="font-size:11px;color:var(--text-muted);">Scenario (Offline Mode):</label>
+      <select id="conv-scenario-sel" style="width:100%;margin-top:4px;">
+        <option value="restaurant">🍽 At a Restaurant</option>
+        <option value="directions">🗺 Asking for Directions</option>
+        <option value="hobbies">🎨 Talking about Hobbies</option>
+        <option value="weather">🌤 Discussing the Weather</option>
+        <option value="shopping">🛍 Shopping at a Store</option>
+        <option value="interview">💼 Job Interview</option>
+      </select>
+    </div>
+    <div id="conv-chat-box"></div>
+    <div id="conv-status" class="hub-status"></div>
+    <div class="conv-controls">
+      <button class="btn btn-primary btn-sm" id="conv-start-btn"><i class="fa fa-play"></i> Start</button>
+      <button class="btn btn-sm hub-mic-btn" id="conv-mic-btn" disabled><i class="fa fa-microphone"></i> Speak</button>
+      <button class="btn btn-secondary btn-sm" id="conv-stop-btn"><i class="fa fa-stop"></i> Stop</button>
+    </div>
+    <div id="conv-transcript-live" class="hub-live-transcript"></div>
+  </div>
+
+  <!-- TAB: MONOLOGUE COACH -->
+  <div class="hub-panel" id="hub-panel-monologue">
+    <div class="hub-section-title"><i class="fa fa-stopwatch" style="color:#f59e0b;"></i> 1-Minute Monologue Coach</div>
+    <div id="mono-prompt-box" class="hub-prompt-card">
+      <span id="mono-prompt-text">Click "New Prompt" to get a topic</span>
+    </div>
+    <div class="mono-timer-wrap">
+      <div class="mono-timer" id="mono-timer">60</div>
+      <div class="mono-timer-label">seconds</div>
+    </div>
+    <div id="mono-status" class="hub-status"></div>
+    <div class="conv-controls">
+      <button class="btn btn-secondary btn-sm" id="mono-new-prompt-btn"><i class="fa fa-dice"></i> New Prompt</button>
+      <button class="btn btn-primary btn-sm" id="mono-start-btn"><i class="fa fa-play"></i> Start</button>
+      <button class="btn btn-secondary btn-sm" id="mono-stop-btn" disabled><i class="fa fa-stop"></i> Stop</button>
+    </div>
+    <div id="mono-transcript-live" class="hub-live-transcript"></div>
+    <div id="mono-feedback-box" style="display:none;">
+      <div class="hub-section-title" style="margin-top:12px;"><i class="fa fa-spell-check" style="color:#6366f1;"></i> Grammar Feedback</div>
+      <div id="mono-grammar-cards"></div>
+      <div class="hub-section-title" style="margin-top:8px;"><i class="fa fa-star" style="color:#f59e0b;"></i> Vocabulary Upgrades</div>
+      <div id="mono-vocab-cards"></div>
+    </div>
+  </div>
+
+  <!-- TAB: FUTURISTIC TOOLS -->
+  <div class="hub-panel" id="hub-panel-futuristic">
+    <div class="hub-section-title"><i class="fa fa-eye" style="color:#8b5cf6;"></i> Bionic Reading</div>
+    <div class="hub-toggle-row">
+      <span>Enable Bionic Mode</span>
+      <label class="hub-toggle-switch">
+        <input type="checkbox" id="bionic-toggle">
+        <span class="hub-toggle-slider"></span>
+      </label>
+    </div>
+    <div style="font-size:11px;color:var(--text-muted);margin-bottom:14px;">Bold the first half of each word to guide your eyes faster across the text.</div>
+
+    <div class="hub-section-title"><i class="fa fa-music" style="color:#ec4899;"></i> Ambient Soundscape Mixer</div>
+    <div id="soundscape-panel">
+      <div class="sound-track">
+        <span class="sound-label">🌊 White Noise</span>
+        <input type="range" class="sound-vol" id="snd-white" min="0" max="1" step="0.05" value="0">
+        <button class="sound-play-btn active" id="snd-white-btn" data-src="white">Off</button>
+      </div>
+      <div class="sound-track">
+        <span class="sound-label">🌧 Rain</span>
+        <input type="range" class="sound-vol" id="snd-rain" min="0" max="1" step="0.05" value="0">
+        <button class="sound-play-btn" id="snd-rain-btn" data-src="rain">Off</button>
+      </div>
+      <div class="sound-track">
+        <span class="sound-label">🩷 Pink Noise</span>
+        <input type="range" class="sound-vol" id="snd-pink" min="0" max="1" step="0.05" value="0">
+        <button class="sound-play-btn" id="snd-pink-btn" data-src="pink">Off</button>
+      </div>
+      <div class="sound-track">
+        <span class="sound-label">🧠 Binaural Beats</span>
+        <input type="range" class="sound-vol" id="snd-binaural" min="0" max="1" step="0.05" value="0">
+        <button class="sound-play-btn" id="snd-binaural-btn" data-src="binaural">Off</button>
+      </div>
+      <button class="btn btn-secondary btn-sm" id="snd-stop-all-btn" style="width:100%;margin-top:8px;">⏹ Stop All</button>
+    </div>
+
+    <div class="hub-section-title" style="margin-top:14px;"><i class="fa fa-face-smile" style="color:#f59e0b;"></i> Tone & Mood Analyzer</div>
+    <div id="mood-display">
+      <div class="mood-emoji" id="mood-emoji">✏️</div>
+      <div class="mood-label" id="mood-label">Start writing to analyze…</div>
+      <div class="mood-bar-wrap">
+        <div class="mood-bar" id="mood-bar" style="width:0%"></div>
+      </div>
+      <div class="mood-sub" id="mood-sub"></div>
+    </div>
+  </div>
+
+  <!-- TAB: NOTEBOOK -->
+  <div class="hub-panel" id="hub-panel-notebook">
+    <div class="hub-section-title"><i class="fa fa-book-open" style="color:#2563eb;"></i> Original Notebook</div>
+    <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">Use the standard WordForge document editor. All Phase 4 features are active.</p>
+    <div class="sheet-grid" style="grid-template-columns:1fr 1fr;">
+      <button class="sheet-btn" onclick="document.getElementById('hub-sidebar').classList.remove('open');"><i class="fa fa-pen-to-square"></i><span>Back to Doc</span></button>
+      <button class="sheet-btn" onclick="document.getElementById('menu-btn').click();document.getElementById('hub-sidebar').classList.remove('open');"><i class="fa fa-bars"></i><span>Main Menu</span></button>
+      <button class="sheet-btn" onclick="document.getElementById('tts-toggle-btn').click();document.getElementById('hub-sidebar').classList.remove('open');"><i class="fa fa-volume-high"></i><span>TTS Player</span></button>
+      <button class="sheet-btn" onclick="document.getElementById('ai-toggle-btn').click();document.getElementById('hub-sidebar').classList.remove('open');"><i class="fa fa-robot"></i><span>AI Assistant</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- FORMATTING RIBBON -->
+<div id="ribbon">
+  <select class="rb-select" id="rb-format" title="Heading" style="width:90px;">
+    <option value="p">Normal</option>
+    <option value="h1">Heading 1</option>
+    <option value="h2">Heading 2</option>
+    <option value="h3">Heading 3</option>
+    <option value="h4">Heading 4</option>
+    <option value="pre">Code</option>
+  </select>
+  <div class="ribbon-sep"></div>
+  <select class="rb-select" id="rb-font" title="Font" style="width:96px;">
+    <option value="Georgia, serif">Georgia</option>
+    <option value="'Times New Roman', serif">Times</option>
+    <option value="Arial, sans-serif">Arial</option>
+    <option value="'Helvetica Neue', sans-serif">Helvetica</option>
+    <option value="'Courier New', monospace">Courier</option>
+    <option value="Verdana, sans-serif">Verdana</option>
+  </select>
+  <div class="ribbon-sep"></div>
+  <button class="rb" id="rb-dec" title="Decrease font size">A<sub style="font-size:8px">–</sub></button>
+  <span id="font-size-val">16</span>
+  <button class="rb" id="rb-inc" title="Increase font size">A<sup style="font-size:8px">+</sup></button>
+  <div class="ribbon-sep"></div>
+  <button class="rb" id="rb-bold" title="Bold (Ctrl+B)" style="font-weight:900">B</button>
+  <button class="rb" id="rb-italic" title="Italic (Ctrl+I)" style="font-style:italic">I</button>
+  <button class="rb" id="rb-under" title="Underline (Ctrl+U)" style="text-decoration:underline">U</button>
+  <button class="rb" id="rb-strike" title="Strikethrough" style="text-decoration:line-through">S</button>
+  <div class="ribbon-sep"></div>
+  <button class="color-btn" id="rb-color-btn" title="Text color">
+    <i class="fa fa-font"></i>
+    <div class="color-swatch" id="color-swatch" style="background:#e63946"></div>
+  </button>
+  <input type="color" id="color-input" value="#e63946">
+  <button class="color-btn" id="rb-hl-btn" title="Highlight">
+    <i class="fa fa-highlighter"></i>
+    <div class="color-swatch" id="hl-swatch" style="background:#fde047"></div>
+  </button>
+  <input type="color" id="highlight-input" value="#fde047">
+  <div class="ribbon-sep"></div>
+  <button class="rb" id="rb-ul" title="Bullet list"><i class="fa fa-list-ul"></i></button>
+  <button class="rb" id="rb-ol" title="Numbered list"><i class="fa fa-list-ol"></i></button>
+  <div class="ribbon-sep"></div>
+  <button class="rb" id="rb-al" title="Align left"><i class="fa fa-align-left"></i></button>
+  <button class="rb" id="rb-ac" title="Center"><i class="fa fa-align-center"></i></button>
+  <button class="rb" id="rb-ar" title="Align right"><i class="fa fa-align-right"></i></button>
+  <button class="rb" id="rb-aj" title="Justify"><i class="fa fa-align-justify"></i></button>
+  <div class="ribbon-sep"></div>
+  <button class="rb" id="rb-table" title="Insert table"><i class="fa fa-table"></i></button>
+  <div class="ribbon-sep"></div>
+  <button class="rb" id="rb-undo" title="Undo"><i class="fa fa-rotate-left"></i></button>
+  <button class="rb" id="rb-redo" title="Redo"><i class="fa fa-rotate-right"></i></button>
+</div>
+
+<!-- EDITOR -->
+<div id="editor-wrap">
+  <div id="line-numbers"></div>
+  <div id="editor-scroll">
+    <div id="editor" contenteditable="true" spellcheck="true" autocorrect="on"></div>
+  </div>
+</div>
+
+<!-- BOTTOM BAR -->
+<div id="bottombar">
+  <button class="icon-btn" id="find-toggle-btn" title="Find &amp; Replace (Ctrl+F)"><i class="fa fa-magnifying-glass"></i></button>
+  <button class="icon-btn" id="tts-toggle-btn" title="Text to Speech"><i class="fa fa-volume-high"></i></button>
+  <button class="icon-btn" id="pomodoro-btn" title="Pomodoro Focus Timer"><i class="fa fa-clock"></i></button>
+  <button class="icon-btn" id="outline-btn" title="Document Outline"><i class="fa fa-list"></i></button>
+  <button class="icon-btn" id="rtl-toggle-btn" title="Toggle RTL"><i class="fa fa-right-left"></i></button>
+  <button class="icon-btn" id="theme-btn" title="Change Theme"><i class="fa fa-palette"></i></button>
+  <button class="icon-btn" id="reminders-btn" title="Reminders"><i class="fa fa-bell"></i></button>
+  <button class="icon-btn" id="calendar-btn" title="Writing Calendar"><i class="fa fa-calendar-days"></i></button>
+  <button class="icon-btn" id="print-btn" title="Print / PDF"><i class="fa fa-print"></i></button>
+  <div id="stats-pill" title="Click for full stats">0 words</div>
+  <div id="mood-pill" title="Tone &amp; Mood">✏️ Neutral</div>
+</div>
+
+<!-- OVERLAY BACKDROP -->
+<div class="overlay-backdrop" id="backdrop"></div>
+
+<!-- STATS POPUP -->
+<div id="stats-popup">
+  <div class="stats-grid">
+    <span class="stats-label">Words</span><span class="stats-val" id="st-words">0</span>
+    <span class="stats-label">Characters</span><span class="stats-val" id="st-chars">0</span>
+    <span class="stats-label">Sentences</span><span class="stats-val" id="st-sents">0</span>
+    <span class="stats-label">Lines</span><span class="stats-val" id="st-lines">0</span>
+    <span class="stats-label">Reading time</span><span class="stats-val" id="st-read">0 min</span>
+  </div>
+</div>
+
+<!-- THEME PICKER -->
+<div id="theme-picker">
+  <div class="theme-dot" data-theme="light" title="Light" style="background:#f5f5f0;border-color:#ccc"></div>
+  <div class="theme-dot" data-theme="dark" title="Dark" style="background:#111113"></div>
+  <div class="theme-dot" data-theme="sepia" title="Sepia" style="background:#f4ede0"></div>
+  <div class="theme-dot" data-theme="midnight" title="Midnight" style="background:#0a0a14"></div>
+  <div class="theme-dot" data-theme="forest" title="Forest" style="background:#f0f4ec"></div>
+</div>
+
+<!-- TABLE PICKER -->
+<div id="table-picker">
+  <div class="tbl-grid" id="tbl-grid"></div>
+  <div id="tbl-size-label">0 × 0</div>
+</div>
+
+<!-- FIND & REPLACE PANEL -->
+<div id="find-panel">
+  <div class="find-header">
+    <i class="fa fa-magnifying-glass" style="color:var(--accent)"></i>
+    <span>Find &amp; Replace</span>
+    <button class="modal-close" id="find-close" title="Close (Esc)"><i class="fa fa-xmark"></i></button>
+  </div>
+  <div class="find-body">
+    <div class="find-row">
+      <input type="search" id="find-input" placeholder="Find…" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="find-row">
+      <input type="text" id="replace-input" placeholder="Replace with…" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="find-opts">
+      <label class="checkbox-row"><input type="checkbox" id="find-case"> Case sensitive</label>
+      <label class="checkbox-row"><input type="checkbox" id="find-word"> Whole word</label>
+      <label class="checkbox-row"><input type="checkbox" id="find-regex"> Regex</label>
+      <label class="checkbox-row"><input type="checkbox" id="find-in-sel"> In selection</label>
+    </div>
+    <div class="find-actions">
+      <button class="btn btn-secondary" id="find-prev-btn">↑ Prev</button>
+      <button class="btn btn-secondary" id="find-next-btn">↓ Next</button>
+      <button class="btn btn-primary" id="replace-btn">Replace</button>
+      <button class="btn btn-primary" id="replace-all-btn">Replace All</button>
+    </div>
+    <div class="find-actions">
+      <button class="btn btn-danger" id="del-match-btn">Delete Match</button>
+      <button class="btn btn-danger" id="del-all-btn">Delete All</button>
+    </div>
+    <div id="match-count">No search</div>
+  </div>
+</div>
+
+<!-- TTS PANEL -->
+<div id="tts-panel">
+  <div class="tts-row">
+    <label>Voice:</label>
+    <select id="tts-voice" style="flex:1;padding:5px 8px;font-size:12px;"></select>
+  </div>
+  <div class="tts-row">
+    <label>Lang:</label>
+    <select id="tts-lang" style="padding:5px 8px;font-size:12px;">
+      <option value="en">English</option>
+      <option value="ur">Urdu</option>
+      <option value="ps">Pashto</option>
+      <option value="fa">Dari/Farsi</option>
+      <option value="ar">Arabic</option>
+    </select>
+  </div>
+  <div class="tts-row">
+    <label>Mode:</label>
+    <select id="tts-mode" style="flex:1;padding:5px 8px;font-size:12px;">
+      <option value="sentence">Sentence</option>
+      <option value="word">Word</option>
+    </select>
+  </div>
+  <div class="tts-row">
+    <label>Speed:</label>
+    <input type="range" id="tts-speed" min="0.5" max="2" step="0.1" value="1" style="flex:1">
+    <span id="tts-speed-val">1.0x</span>
+  </div>
+  <div class="tts-controls">
+    <button class="btn btn-primary" id="tts-play-btn"><i class="fa fa-play"></i> Play</button>
+    <button class="btn btn-secondary" id="tts-pause-btn"><i class="fa fa-pause"></i></button>
+    <button class="btn btn-secondary" id="tts-stop-btn"><i class="fa fa-stop"></i></button>
+  </div>
+  <div style="display:flex;gap:6px;margin-top:6px;">
+    <button class="btn btn-secondary" id="tts-cursor-btn" style="flex:1;font-size:11px;">From Cursor</button>
+    <button class="btn btn-secondary" id="tts-selected-btn" style="flex:1;font-size:11px;">Selected</button>
+  </div>
+  <div style="margin-top:6px;font-size:11px;color:var(--text-muted);text-align:center;">
+    💡 Double-click text to start reading from there
+  </div>
+</div>
+
+<!-- AI COMMAND PANEL -->
+<div id="ai-panel">
+  <div class="ai-header">
+    <i class="fa fa-robot" style="color:var(--accent)"></i>
+    <h3>AI Assistant</h3>
+    <button class="modal-close" id="ai-close"><i class="fa fa-xmark"></i></button>
+  </div>
+  <div class="ai-body">
+    <div class="ai-quick-btns">
+      <button class="ai-qbtn" data-action="summarize">✦ Summarize</button>
+      <button class="ai-qbtn" data-action="simplify">✦ Simplify</button>
+      <button class="ai-qbtn" data-action="topic">✦ Writing Topic</button>
+      <button class="ai-qbtn" data-action="translate">✦ Translate</button>
+      <button class="ai-qbtn" data-action="expand">✦ Expand</button>
+      <button class="ai-qbtn" data-action="fix">✦ Fix Grammar</button>
+    </div>
+    <div id="ai-lang-row">
+      <label>Translate to:</label>
+      <select id="ai-lang-sel" class="rb-select">
+        <option value="English">English</option>
+        <option value="Urdu">Urdu</option>
+        <option value="Pashto">Pashto</option>
+        <option value="Dari">Dari</option>
+        <option value="Arabic">Arabic</option>
+        <option value="French">French</option>
+        <option value="Spanish">Spanish</option>
+        <option value="German">German</option>
+        <option value="Hindi">Hindi</option>
+        <option value="Turkish">Turkish</option>
+      </select>
+    </div>
+    <textarea id="ai-input" placeholder="Ask anything… or describe what you want to do with your text. Example: Remind me on June 25 at 10 AM to review the document."></textarea>
+    <div id="ai-result" style="display:none"></div>
+    <div class="ai-result-actions" id="ai-result-actions" style="display:none">
+      <button class="btn btn-primary btn-sm" id="ai-insert">Insert into doc</button>
+      <button class="btn btn-secondary btn-sm" id="ai-save-doc">Save as new doc</button>
+      <button class="btn btn-secondary btn-sm" id="ai-copy">Copy</button>
+      <button class="btn btn-secondary btn-sm" id="ai-dl-txt">⬇ .txt</button>
+    </div>
+    <div id="ai-status"></div>
+    <button class="btn btn-primary" id="ai-send-btn" style="width:100%;margin-top:4px;">
+      <i class="fa fa-paper-plane"></i> Send (Enter)
+    </button>
+  </div>
+</div>
+
+<!-- MAIN MENU SHEET -->
+<div class="bottom-sheet" id="menu-sheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-title">WordForge Menu</div>
+  <div class="sheet-body">
+    <div class="sheet-grid">
+      <div class="menu-group-label">Document</div>
+      <button class="sheet-btn" id="new-doc-btn"><i class="fa fa-file-circle-plus"></i><span>New Doc</span></button>
+      <button class="sheet-btn" id="templates-btn"><i class="fa fa-layer-group"></i><span>Templates</span></button>
+      <button class="sheet-btn" id="metadata-btn"><i class="fa fa-tags"></i><span>Metadata</span></button>
+      <button class="sheet-btn" id="lock-doc-btn"><i class="fa fa-lock"></i><span>Lock Doc</span></button>
+      <button class="sheet-btn" id="bookmarks-btn"><i class="fa fa-bookmark"></i><span>Bookmarks</span></button>
+      <button class="sheet-btn" id="add-bm-btn"><i class="fa fa-bookmark"></i><span>Add Bookmark</span></button>
+
+      <div class="menu-group-label">Writing Tools</div>
+      <button class="sheet-btn" id="tldr-btn"><i class="fa fa-bolt"></i><span>TL;DR Summary</span></button>
+      <button class="sheet-btn" id="flashcard-btn"><i class="fa fa-layer-group"></i><span>Flashcards</span></button>
+      <button class="sheet-btn" id="action-items-btn"><i class="fa fa-list-check"></i><span>Action Items</span></button>
+      <button class="sheet-btn" id="snippets-btn"><i class="fa fa-puzzle-piece"></i><span>Snippets</span></button>
+      <button class="sheet-btn" id="rubric-btn"><i class="fa fa-table-cells"></i><span>Rubric Builder</span></button>
+      <button class="sheet-btn" id="presentation-btn"><i class="fa fa-display"></i><span>Present</span></button>
+
+      <div class="menu-group-label">Planning</div>
+      <button class="sheet-btn" id="deadline-btn"><i class="fa fa-calendar-check"></i><span>Deadlines</span></button>
+      <button class="sheet-btn" id="qr-btn"><i class="fa fa-qrcode"></i><span>QR Share</span></button>
+
+      <div class="menu-group-label">File / Export</div>
+      <button class="sheet-btn" id="export-btn"><i class="fa fa-file-export"></i><span>Export</span></button>
+      <button class="sheet-btn" id="import-btn"><i class="fa fa-file-import"></i><span>Import</span></button>
+      <button class="sheet-btn" id="zip-export-btn"><i class="fa fa-file-zipper"></i><span>Export ZIP</span></button>
+      <button class="sheet-btn" id="export-all-zip-btn"><i class="fa fa-box-archive"></i><span>Export All</span></button>
+      <button class="sheet-btn" id="print-btn2"><i class="fa fa-print"></i><span>Print / PDF</span></button>
+
+      <div class="menu-group-label">Review / Maintenance</div>
+      <button class="sheet-btn" id="versions-btn"><i class="fa fa-clock-rotate-left"></i><span>History</span></button>
+      <button class="sheet-btn" id="snapshots-btn"><i class="fa fa-camera"></i><span>Snapshots</span></button>
+      <button class="sheet-btn" id="backups-btn"><i class="fa fa-shield-halved"></i><span>Backups</span></button>
+      <button class="sheet-btn" id="gsearch-btn"><i class="fa fa-magnifying-glass-chart"></i><span>Search All</span></button>
+      <button class="sheet-btn" id="cleanup-btn"><i class="fa fa-broom"></i><span>Cleanup</span></button>
+      <button class="sheet-btn" id="settings-btn"><i class="fa fa-gear"></i><span>Settings</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL BACKDROP -->
+<div class="overlay-backdrop" id="modal-backdrop" style="z-index:350;"></div>
+
+<!-- OPEN DOCS MODAL -->
+<div class="modal-wrap" id="open-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">📄 My Documents</span>
+      <button class="modal-close" data-close="open-modal"><i class="fa fa-xmark"></i></button>
+    </div>
+    <div class="modal-body" id="open-list"></div>
+    <div class="modal-footer">
+      <button class="btn btn-primary" id="modal-new-doc-btn"><i class="fa fa-plus"></i> New Document</button>
+    </div>
+  </div>
+</div>
+
+<!-- EXPORT MODAL -->
+<div class="modal-wrap" id="export-modal">
+  <div class="modal" style="max-width:340px;">
+    <div class="modal-header">
+      <span class="modal-title">Export Current Document</span>
+      <button class="modal-close" data-close="export-modal"><i class="fa fa-xmark"></i></button>
+    </div>
+    <div class="modal-body tight">
+      <div class="export-note">Choose a format. Print / PDF remains in the bottom bar and main menu.</div>
+      <div class="sheet-grid" style="grid-template-columns:1fr 1fr;">
+        <button class="sheet-btn" id="exp-txt"><i class="fa fa-file-lines"></i><span>Plain Text<br><small>.txt</small></span></button>
+        <button class="sheet-btn" id="exp-md"><i class="fab fa-markdown"></i><span>Markdown<br><small>.md</small></span></button>
+        <button class="sheet-btn" id="exp-html"><i class="fab fa-html5"></i><span>Web Page<br><small>.html</small></span></button>
+        <button class="sheet-btn" id="exp-docx"><i class="fa fa-file-word"></i><span>Word-compatible<br><small>.doc</small></span></button>
+        <button class="sheet-btn" id="exp-csv"><i class="fa fa-table"></i><span>Line CSV<br><small>.csv</small></span></button>
+        <button class="sheet-btn" id="exp-json"><i class="fa fa-code"></i><span>WordForge Data<br><small>.json</small></span></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- VERSIONS MODAL -->
+<div class="modal-wrap" id="versions-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">Version History</span>
+      <button class="modal-close" data-close="versions-modal"><i class="fa fa-xmark"></i></button>
+    </div>
+    <div class="modal-body" id="versions-list"></div>
+  </div>
+</div>
+
+<!-- DIFF MODAL -->
+<div class="modal-wrap" id="diff-modal">
+  <div class="modal" style="max-width:700px;">
+    <div class="modal-header">
+      <span class="modal-title">Version Diff</span>
+      <button class="modal-close" data-close="diff-modal"><i class="fa fa-xmark"></i></button>
+    </div>
+    <div class="modal-body" id="diff-body"></div>
+    <div class="modal-footer">
+      <button class="btn btn-danger" id="restore-version-btn">Restore This Version</button>
+      <button class="btn btn-secondary" data-close="diff-modal">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- BACKUPS MODAL -->
+<div class="modal-wrap" id="backups-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">🛡 Auto-Backups (Last 5)</span>
+      <button class="modal-close" data-close="backups-modal"><i class="fa fa-xmark"></i></button>
+    </div>
+    <div class="modal-body" id="backups-list"></div>
+  </div>
+</div>
+
+<!-- BOOKMARKS MODAL -->
+<div class="modal-wrap" id="bookmarks-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">Bookmarks</span>
+      <button class="modal-close" data-close="bookmarks-modal"><i class="fa fa-xmark"></i></button>
+    </div>
+    <div class="modal-body" id="bookmarks-list"></div>
+  </div>
+</div>
+
+<!-- GLOBAL SEARCH MODAL -->
+<div class="modal-wrap" id="gsearch-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">Search All Documents</span>
+      <button class="modal-close" data-close="gsearch-modal"><i class="fa fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row" style="display:flex;gap:8px;">
+        <input type="search" id="gsearch-input" placeholder="Search all documents…">
+        <button class="btn btn-primary" id="gsearch-do-btn">Search</button>
+      </div>
+      <div id="gsearch-results"></div>
+    </div>
+  </div>
+</div>
+
+<!-- TEMPLATES MODAL -->
+<div class="modal-wrap" id="templates-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">Templates</span>
+      <button class="modal-close" data-close="templates-modal"><i class="fa fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="tmpl-grid" id="tmpl-grid"></div>
+    </div>
+  </div>
+</div>
+
+<!-- CLEANUP MODAL -->
+<div class="modal-wrap" id="cleanup-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title"><i class="fa fa-broom" style="color:var(--accent);margin-right:8px;"></i>Cleanup Tools</span>
+      <button class="modal-close" data-close="cleanup-modal"><i class="fa fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="cleanup-item"><div class="cleanup-item-info"><strong>Trim Line Spaces</strong><small>Remove leading/trailing spaces from each line</small></div><button class="btn btn-sm btn-secondary" id="cu-trim">Run</button></div>
+      <div class="cleanup-item"><div class="cleanup-item-info"><strong>Collapse Blank Lines</strong><small>Reduce multiple blank lines to one</small></div><button class="btn btn-sm btn-secondary" id="cu-collapse">Run</button></div>
+      <div class="cleanup-item"><div class="cleanup-item-info"><strong>Remove Duplicate Lines</strong><small>Keep only the first occurrence</small></div><button class="btn btn-sm btn-danger" id="cu-dedup">Run</button></div>
+      <div class="cleanup-item"><div class="cleanup-item-info"><strong>Remove All Empty Lines</strong><small>Delete every blank line</small></div><button class="btn btn-sm btn-danger" id="cu-rmempty">Run</button></div>
+      <div class="cleanup-item"><div class="cleanup-item-info"><strong>Replace Multiple Spaces</strong><small>Collapse runs of spaces to one</small></div><button class="btn btn-sm btn-secondary" id="cu-spaces">Run</button></div>
+      <div class="cleanup-item"><div class="cleanup-item-info"><strong>Normalize Line Endings</strong><small>Convert all endings to LF (\n)</small></div><button class="btn btn-sm btn-secondary" id="cu-norm">Run</button></div>
+      <hr class="divider">
+      <div class="cleanup-item"><div class="cleanup-item-info"><strong>Remove Lines Containing</strong><div class="cleanup-filter-row"><input type="text" id="cu-contains-txt" placeholder="Enter text…"></div></div><button class="btn btn-sm btn-danger" id="cu-rm-contains">Run</button></div>
+      <div class="cleanup-item"><div class="cleanup-item-info"><strong>Keep Only Lines Containing</strong><div class="cleanup-filter-row"><input type="text" id="cu-keep-txt" placeholder="Enter text…"></div></div><button class="btn btn-sm btn-danger" id="cu-keep-contains">Run</button></div>
+      <hr class="divider">
+      <div class="cleanup-item"><div class="cleanup-item-info"><strong>Undo Last Cleanup</strong><small id="cu-undo-meta">No cleanup performed yet</small></div><button class="btn btn-sm btn-secondary" id="cu-undo" disabled>Undo</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- CONFIRM MODAL -->
+<div class="modal-wrap" id="confirm-modal">
+  <div class="modal" style="max-width:380px;">
+    <div class="modal-header">
+      <span class="modal-title" id="confirm-title">Confirm</span>
+      <button class="modal-close" data-close="confirm-modal"><i class="fa fa-xmark"></i></button>
+    </div>
+    <div class="modal-body"><p id="confirm-msg" style="font-size:14px;line-height:1.6;"></p></div>
+    <div class="modal-footer">
+      <button class="btn btn-danger" id="confirm-ok">Confirm</button>
+      <button class="btn btn-secondary" data-close="confirm-modal">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- STATS MODAL -->
+<div class="modal-wrap" id="stats-modal">
+  <div class="modal" style="max-width:320px;">
+    <div class="modal-header">
+      <span class="modal-title">Document Stats</span>
+      <button class="modal-close" data-close="stats-modal"><i class="fa fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="stats-grid" style="font-size:15px;">
+        <span class="stats-label">Words</span><span class="stats-val" id="st2-words">0</span>
+        <span class="stats-label">Characters</span><span class="stats-val" id="st2-chars">0</span>
+        <span class="stats-label">Sentences</span><span class="stats-val" id="st2-sents">0</span>
+        <span class="stats-label">Lines</span><span class="stats-val" id="st2-lines">0</span>
+        <span class="stats-label">Paragraphs</span><span class="stats-val" id="st2-paras">0</span>
+        <span class="stats-label">Reading time</span><span class="stats-val" id="st2-read">0 min</span>
+        <span class="stats-label">FK Grade</span><span class="stats-val" id="st2-fk">–</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CALENDAR MODAL -->
+<div class="modal-wrap" id="calendar-modal">
+  <div class="modal" style="max-width:440px;">
+    <div class="modal-header">
+      <span class="modal-title">📅 Writing Calendar</span>
+      <button class="modal-close" data-close="calendar-modal"><i class="fa fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="cal-nav">
+        <button class="btn btn-secondary btn-sm" id="cal-prev">‹</button>
+        <h3 id="cal-month-label"></h3>
+        <button class="btn btn-secondary btn-sm" id="cal-next">›</button>
+      </div>
+      <div class="cal-grid" id="cal-grid"></div>
+      <div class="cal-docs-list" id="cal-docs-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- REMINDERS MODAL -->
+<div class="modal-wrap" id="reminders-modal">
+  <div class="modal" style="max-width:520px;">
+    <div class="modal-header">
+      <span class="modal-title">🔔 Reminders</span>
+      <button class="modal-close" data-close="reminders-modal"><i class="fa fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <div style="font-size:12px;color:var(--text-muted);margin-bottom:10px;padding:8px;background:var(--border);border-radius:8px;">
+        ⚠ Reminders only work while this tab is open. For background reminders, install as a PWA.
+      </div>
+      <div id="reminders-list"></div>
+      <div class="reminder-form">
+        <h4>Add Reminder</h4>
+        <div class="form-row"><label>Title</label><input type="text" id="rm-title" placeholder="e.g. Review draft"></div>
+        <div class="form-row"><label>Message (spoken aloud)</label><input type="text" id="rm-msg" placeholder="e.g. Time to review your document!"></div>
+        <div class="form-row-inline">
+          <div class="form-row"><label>Date</label><input type="date" id="rm-date"></div>
+          <div class="form-row"><label>Time</label><input type="time" id="rm-time"></div>
+        </div>
+        <div class="form-row"><label>Repeat</label>
+          <select id="rm-repeat"><option value="none">No repeat</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;">
+          <label class="checkbox-row"><input type="checkbox" id="rm-voice-toggle" checked> Speak reminder aloud</label>
+        </div>
+        <button class="btn btn-primary" id="rm-add-btn" style="width:100%;"><i class="fa fa-plus"></i> Add Reminder</button>
+        <button class="btn btn-secondary btn-sm" id="rm-test-btn" style="width:100%;margin-top:6px;">Test Notification &amp; Voice</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SETTINGS MODAL -->
+<div class="modal-wrap" id="settings-modal">
+  <div class="modal" style="max-width:480px;">
+    <div class="modal-header">
+      <span class="modal-title">⚙ WordForge Settings</span>
+      <button class="modal-close" data-close="settings-modal"><i class="fa fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="settings-section">
+        <h4><i class="fa fa-robot"></i> AI Settings</h4>
+        <div class="settings-note">For this personal local app, the API key stays in your browser storage. No backend or Cloud Functions are used.</div>
+        <div class="form-row">
+          <label>AI Endpoint (OpenAI-compatible)</label>
+          <input type="text" id="ai-endpoint-input" placeholder="https://api.deepseek.com/v1/chat/completions">
+        </div>
+        <div class="form-row">
+          <label>AI Model</label>
+          <input type="text" id="ai-model-input" placeholder="deepseek-chat">
+        </div>
+        <div class="form-row">
+          <label>DeepSeek / OpenAI API Key</label>
+          <div class="api-key-field">
+            <input type="password" id="ai-key-input" placeholder="sk-…  (stored locally, never sent to us)">
+            <button class="btn btn-secondary btn-sm" id="ai-key-toggle">Show</button>
+          </div>
+          <small style="font-size:11px;color:var(--text-muted);margin-top:4px;display:block;">Key is stored in your browser's localStorage only.</small>
+        </div>
+        <button class="btn btn-primary btn-sm" id="ai-save-settings">Save AI Settings</button>
+      </div>
+      <hr class="divider">
+      <div class="settings-section">
+        <h4><i class="fa fa-pen"></i> Editor</h4>
+        <label class="checkbox-row" style="margin-bottom:8px;"><input type="checkbox" id="line-numbers-toggle" checked> Show line numbers</label>
+        <label class="checkbox-row" style="margin-bottom:8px;"><input type="checkbox" id="ruled-lines-toggle" checked> Ruled lines background</label>
+        <div class="spellcheck-note"><i class="fa fa-spell-check"></i> Browser / device spellcheck is enabled where supported. No custom spellcheck engine is used.</div>
+      </div>
+      <hr class="divider">
+      <div class="settings-section">
+        <h4><i class="fa fa-mobile-screen"></i> PWA / Install</h4>
+        <div class="settings-note">Install works best when hosted on HTTPS, such as GitHub Pages, Netlify, or Firebase Hosting. From a local file:// URL, install may not be available in all browsers.</div>
+        <button class="btn btn-secondary btn-sm" id="pwa-settings-install-btn" style="margin-top:6px;"><i class="fa fa-download"></i> Install App (if available)</button>
+      </div>
+      <hr class="divider">
+      <div class="settings-section danger-zone">
+        <h4><i class="fa fa-triangle-exclamation"></i> Privacy / Danger Zone</h4>
+        <div class="danger-note">Destructive actions are isolated here. Use only after exporting a backup.</div>
+        <button class="btn btn-danger btn-sm" id="clear-all-btn">Clear All Data &amp; Documents</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Hidden file input -->
+<input type="file" id="import-file" accept=".txt,.html,.md,.json,.zip" style="display:none">
+
+<!-- INFO TOAST -->
+<div id="info-toast"></div>
+
+<!-- PWA INSTALL BANNER -->
+<div id="pwa-install-banner">
+  <span>📲 Install WordForge for offline use</span>
+  <button class="pwa-install-btn" id="pwa-install-btn">Install</button>
+  <button class="pwa-close" id="pwa-dismiss-btn">✕</button>
+</div>
+
+<!-- POMODORO PANEL -->
+<div id="pomodoro-panel">
+  <div class="pomo-ring">
+    <div class="pomo-time" id="pomo-time">25:00</div>
+    <div class="pomo-label" id="pomo-label">Focus</div>
+  </div>
+  <div class="pomo-sessions" id="pomo-sessions">Sessions today: 0</div>
+  <div class="pomo-btns">
+    <button class="btn btn-primary btn-sm" id="pomo-start-btn"><i class="fa fa-play"></i></button>
+    <button class="btn btn-secondary btn-sm" id="pomo-pause-btn"><i class="fa fa-pause"></i></button>
+    <button class="btn btn-secondary btn-sm" id="pomo-reset-btn"><i class="fa fa-rotate-left"></i></button>
+  </div>
+  <div style="margin-top:8px;font-size:11px;color:var(--text-muted);text-align:center;" id="pomo-doc-label"></div>
+</div>
+
+<!-- OUTLINE PANEL -->
+<div id="outline-panel">
+  <div class="outline-header">
+    <i class="fa fa-list" style="color:var(--accent);font-size:12px;"></i>
+    <span>Outline</span>
+    <button class="modal-close" id="outline-close" style="width:24px;height:24px;font-size:11px;"><i class="fa fa-xmark"></i></button>
+  </div>
+  <div class="outline-body" id="outline-body"></div>
+</div>
+
+<!-- PRESENTATION MODE -->
+<div id="presentation-mode">
+  <button id="presentation-exit"><i class="fa fa-xmark"></i> Exit</button>
+  <div id="presentation-title"></div>
+  <div id="presentation-content"></div>
+</div>
+
+<!-- METADATA MODAL -->
+<div class="modal-wrap" id="metadata-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title"><i class="fa fa-tags"></i> Document Metadata</span>
+      <button class="modal-close" data-close="metadata-modal"><i class="fa fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="meta-row">
+        <div class="form-row">
+          <label>Subject / Category</label>
+          <input type="text" id="meta-subject" placeholder="e.g. Science, Work, Personal">
+        </div>
+        <div class="form-row">
+          <label>Due Date</label>
+          <input type="date" id="meta-due-date">
+        </div>
+      </div>
+      <div class="meta-row">
+        <div class="form-row">
+          <label>Status</label>
+          <select id="meta-status">
+            <option value="draft">Draft</option>
+            <option value="progress">In Progress</option>
+            <option value="final">Final / Done</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label>Priority</label>
+          <select id="meta-priority">
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <label>Tags (comma-separated)</label>
+        <input type="text" id="meta-tags-input" placeholder="e.g. essay, homework, report">
+        <div class="meta-tags-wrap" id="meta-tags-preview"></div>
+      </div>
+      <div class="form-row">
+        <label class="checkbox-row">
+          <input type="checkbox" id="meta-pinned"> Pinned / Favourite
+        </label>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-primary" id="meta-save-btn">Save Metadata</button>
+      <button class="btn btn-secondary" data-close="metadata-modal">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- DEADLINE TRACKER MODAL -->
+<div class="modal-wrap" id="deadline-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title"><i class="fa fa-calendar-check"></i> Deadlines &amp; Assignments</span>
+      <button class="modal-close" data-close="deadline-modal"><i class="fa fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="deadline-filters">
+        <button class="filter-chip active" data-filter="all">All</button>
+        <button class="filter-chip" data-filter="overdue">Overdue</button>
+        <button class="filter-chip" data-filter="today">Today</button>
+        <button class="filter-chip" data-filter="upcoming">Upcoming</button>
+      </div>
+      <div id="deadline-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ACTION ITEMS MODAL -->
+<div class="modal-wrap" id="action-items-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title"><i class="fa fa-list-check"></i> Action Items</span>
+      <button class="modal-close" data-close="action-items-modal"><i class="fa fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <div id="action-items-list"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-primary btn-sm" id="action-copy-btn"><i class="fa fa-copy"></i> Copy All</button>
+      <button class="btn btn-secondary btn-sm" id="action-insert-btn"><i class="fa fa-plus"></i> Insert List into Doc</button>
+    </div>
+  </div>
+</div>
+
+<!-- SNIPPET LIBRARY MODAL -->
+<div class="modal-wrap" id="snippets-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title"><i class="fa fa-puzzle-piece"></i> Snippet Library</span>
+      <button class="modal-close" data-close="snippets-modal"><i class="fa fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row" style="display:flex;gap:6px;">
+        <input type="text" id="snippet-name-input" placeholder="Snippet name…" style="flex:1;">
+        <button class="btn btn-primary btn-sm" id="snippet-add-btn">Add New</button>
+      </div>
+      <textarea id="snippet-text-input" rows="3" placeholder="Snippet text…" style="margin-bottom:8px;"></textarea>
+      <div id="snippets-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- RUBRIC BUILDER MODAL -->
+<div class="modal-wrap" id="rubric-modal">
+  <div class="modal" style="max-width:640px;">
+    <div class="modal-header">
+      <span class="modal-title"><i class="fa fa-table-cells"></i> Rubric Builder</span>
+      <button class="modal-close" data-close="rubric-modal"><i class="fa fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <label>Rubric Title</label>
+        <input type="text" id="rubric-title-input" placeholder="e.g. Essay Rubric – Grade 8">
+      </div>
+      <div class="rubric-col-headers">
+        <span>Criterion</span><span>1 – Beginning</span><span>3 – Meeting</span><span>4 – Exceeding</span><span></span>
+      </div>
+      <div id="rubric-rows"></div>
+      <button class="btn btn-secondary btn-sm" id="rubric-add-row-btn" style="margin-top:6px;">+ Add Row</button>
+      <hr class="divider" style="margin:12px 0;">
+      <h4 style="font-size:13px;margin-bottom:8px;">Saved Rubrics</h4>
+      <div id="rubric-saved-list"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary btn-sm" id="rubric-save-template-btn">Save Template</button>
+      <button class="btn btn-primary btn-sm" id="rubric-insert-btn">Insert into Doc</button>
+    </div>
+  </div>
+</div>
+
+<!-- MANUAL SNAPSHOTS MODAL -->
+<div class="modal-wrap" id="snapshots-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title"><i class="fa fa-camera"></i> Manual Snapshots</span>
+      <button class="modal-close" data-close="snapshots-modal"><i class="fa fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row" style="display:flex;gap:6px;">
+        <input type="text" id="snapshot-name-input" placeholder="Snapshot name… e.g. Before major edit" style="flex:1;">
+        <button class="btn btn-primary btn-sm" id="snapshot-save-btn"><i class="fa fa-camera"></i> Save</button>
+      </div>
+      <div id="snapshots-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- QR CODE MODAL -->
+<div class="modal-wrap" id="qr-modal">
+  <div class="modal" style="max-width:380px;">
+    <div class="modal-header">
+      <span class="modal-title"><i class="fa fa-qrcode"></i> QR Code Share</span>
+      <button class="modal-close" data-close="qr-modal"><i class="fa fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <div id="qr-canvas-wrap"></div>
+      <p class="qr-note" id="qr-note"></p>
+      <div class="form-row">
+        <label>Share text / link</label>
+        <textarea id="qr-share-text" rows="3" readonly style="font-size:11px;"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary btn-sm" id="qr-copy-btn"><i class="fa fa-copy"></i> Copy</button>
+      <button class="btn btn-secondary btn-sm" id="qr-download-btn"><i class="fa fa-download"></i> Download QR</button>
+    </div>
+  </div>
+</div>
+
+<!-- TL;DR SUMMARY MODAL -->
+<div class="modal-wrap" id="tldr-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title"><i class="fa fa-bolt"></i> TL;DR Summary</span>
+      <button class="modal-close" data-close="tldr-modal"><i class="fa fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <div id="tldr-status" style="font-size:13px;color:var(--text-muted);margin-bottom:8px;"></div>
+      <div id="tldr-result-box" style="display:none;"></div>
+    </div>
+    <div class="modal-footer" id="tldr-actions" style="display:none;">
+      <button class="btn btn-primary btn-sm" id="tldr-insert-btn">Insert at Top</button>
+      <button class="btn btn-secondary btn-sm" id="tldr-copy-btn"><i class="fa fa-copy"></i> Copy</button>
+      <button class="btn btn-secondary btn-sm" id="tldr-new-doc-btn">Save as New Doc</button>
+    </div>
+  </div>
+</div>
+
+<!-- FLASHCARDS MODAL -->
+<div class="modal-wrap" id="flashcard-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title"><i class="fa fa-layer-group"></i> Flashcards</span>
+      <button class="modal-close" data-close="flashcard-modal"><i class="fa fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <div id="fc-status" style="font-size:13px;color:var(--text-muted);margin-bottom:8px;"></div>
+      <div id="flashcard-deck" style="display:none;">
+        <p class="fc-hint">Tap card to reveal answer</p>
+        <div id="flashcard-card" class="flashcard">
+          <div class="flashcard-face flashcard-front" id="fc-front"></div>
+          <div class="flashcard-face flashcard-back" id="fc-back"></div>
+        </div>
+        <div class="fc-nav" style="margin-top:12px;">
+          <button class="btn btn-secondary btn-sm" id="fc-prev-btn">← Prev</button>
+          <span class="fc-counter" id="fc-counter">1 / 1</span>
+          <button class="btn btn-secondary btn-sm" id="fc-next-btn">Next →</button>
+        </div>
+      </div>
+      <div id="fc-list-wrap" style="display:none;">
+        <ul class="fc-list" id="fc-list"></ul>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary btn-sm" id="fc-toggle-view-btn">List View</button>
+      <button class="btn btn-secondary btn-sm" id="fc-copy-btn"><i class="fa fa-copy"></i> Copy</button>
+      <button class="btn btn-primary btn-sm" id="fc-insert-btn">Insert into Doc</button>
+    </div>
+  </div>
+</div>
+
+<!-- PIN LOCK MODAL -->
+<div class="modal-wrap" id="pin-modal">
+  <div class="modal" style="max-width:340px;">
+    <div class="modal-header">
+      <span class="modal-title"><i class="fa fa-lock"></i> Lock Document</span>
+      <button class="modal-close" data-close="pin-modal"><i class="fa fa-xmark"></i></button>
+    </div>
+    <div class="modal-body" id="pin-modal-body">
+    </div>
+  </div>
+</div>
+
+<!-- PIN UNLOCK MODAL -->
+<div class="modal-wrap" id="pin-unlock-modal">
+  <div class="modal" style="max-width:320px;">
+    <div class="modal-header">
+      <span class="modal-title"><i class="fa fa-lock"></i> Document Locked</span>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:13px;color:var(--text-muted);margin-bottom:12px;">Enter PIN to open this document.</p>
+      <div class="pin-dots" id="unlock-dots"></div>
+      <p class="pin-msg" id="unlock-msg"></p>
+      <div class="pin-pad" id="unlock-pad"></div>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
