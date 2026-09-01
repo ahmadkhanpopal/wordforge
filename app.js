@@ -58,6 +58,15 @@ let findIndex = -1;
 let selectionForFind = null;
 let diffVersionData = null;
 let ttsActive = false;
+let ttsToken = 0;
+let ttsPrePlayHtml = null;
+const ttsHighlightsSupported = typeof CSS !== 'undefined' && CSS.highlights && typeof Highlight === 'function';
+const ttsHighlightSentence = ttsHighlightsSupported ? new Highlight() : null;
+const ttsHighlightWord = ttsHighlightsSupported ? new Highlight() : null;
+if (ttsHighlightsSupported) {
+  CSS.highlights.set('wf-tts-sentence', ttsHighlightSentence);
+  CSS.highlights.set('wf-tts-word', ttsHighlightWord);
+}
 let lastCleanupContent = null;
 let currentFontSize = 16;
 let calYear, calMonth;
@@ -1211,17 +1220,32 @@ function startTTS(fromOffset = 0, toOffset = null) {
   ttsEndOffset = safeEnd;
   const fromText = text.slice(safeStart, safeEnd);
   ttsSentences = splitSentences(fromText).map(s => ({ ...s, start: s.start+safeStart, end: s.end+safeStart }));
-  ttsSegIdx = 0; ttsActive = true; speakNext();
+  ttsSegIdx = 0;
+  ttsActive = true;
+  ttsToken++;
+  // Fallback path (no CSS.highlights API) still needs its old innerHTML-rewrite approach,
+  // so remember the pre-play markup and restore it verbatim on stop — otherwise every TTS
+  // session strips bold/italic/table/etc. formatting from the document. With the highlight
+  // API available, we never touch innerHTML at all and this snapshot stays unused.
+  ttsPrePlayHtml = ttsHighlightsSupported ? null : editor.innerHTML;
+  speakNext(ttsToken);
 }
-function speakNext() {
-  if (!ttsActive || ttsSegIdx >= ttsSentences.length) { clearTTSHighlight(); ttsActive = false; return; }
+function speakNext(myToken) {
+  if (myToken !== ttsToken || !ttsActive) return;
+  if (ttsSegIdx >= ttsSentences.length) { clearTTSHighlight(); ttsActive = false; return; }
   const seg = ttsSentences[ttsSegIdx];
   const mode = document.getElementById('tts-mode').value;
   if (mode === 'sentence') {
     highlightTTSRange(seg.start, seg.end, 'sentence');
     scrollToTTSRange(seg.start);
-    speak(seg.text, () => { ttsSegIdx++; speakNext(); });
+    speak(seg.text, myToken, () => {
+      if (myToken !== ttsToken) return;
+      ttsSegIdx++; speakNext(myToken);
+    });
   } else {
+    // Compute word offsets once, against the same snapshot startTTS captured. Recomputing
+    // from a fresh plainText() every step used to make offsets drift once the DOM had been
+    // rewritten by the previous highlight (and destroyed by the user's cursor moving).
     const fullText = plainText();
     const wordsAbs = [];
     let pos = seg.start;
@@ -1231,15 +1255,20 @@ function speakNext() {
     });
     let wi = 0;
     function speakWord() {
-      if (!ttsActive || wi >= wordsAbs.length) { ttsSegIdx++; speakNext(); return; }
+      if (myToken !== ttsToken || !ttsActive) return;
+      if (wi >= wordsAbs.length) { ttsSegIdx++; speakNext(myToken); return; }
       const w = wordsAbs[wi];
-      highlightTTSRange(w.start, w.end, 'word'); scrollToTTSRange(w.start);
-      speak(w.text, () => { wi++; speakWord(); });
+      highlightTTSRange(w.start, w.end, 'word');
+      scrollToTTSRange(w.start);
+      speak(w.text, myToken, () => {
+        if (myToken !== ttsToken) return;
+        wi++; speakWord();
+      });
     }
     speakWord();
   }
 }
-function speak(text, onEnd) {
+function speak(text, myToken, onEnd) {
   const voices = speechSynthesis.getVoices();
   const langCode = document.getElementById('tts-lang').value;
   const voiceIdx = parseInt(document.getElementById('tts-voice').value) || 0;
@@ -1255,13 +1284,62 @@ function speak(text, onEnd) {
   });
   const list = filtered.length ? filtered : voices;
   if (list[voiceIdx]) utt.voice = list[voiceIdx];
-  utt.onend = onEnd; utt.onerror = onEnd;
+  // Gate stale callbacks: cancelled utterances still fire onend/onerror asynchronously.
+  // Without the token guard, dblclick (stopTTS then startTTS) or the reminder cancel path
+  // used to double-advance the new session's segment index and race the two loops.
+  const guarded = () => { if (myToken === ttsToken) onEnd(); };
+  utt.onend = guarded; utt.onerror = guarded;
   ttsUtterance = utt; speechSynthesis.speak(utt);
 }
 function stopTTS() {
-  ttsActive = false; ttsEndOffset = null; speechSynthesis.cancel(); clearTTSHighlight();
+  ttsActive = false;
+  ttsEndOffset = null;
+  ttsToken++; // invalidate any in-flight utterance callback before touching engine state
+  speechSynthesis.cancel();
+  clearTTSHighlight();
+}
+// Walk editor text nodes, map plainText-style character offsets to a live DOM Range.
+// <br> counts as one character (matches innerText's newline). Returns null on failure.
+function ttsRangeAtOffsets(start, end) {
+  try {
+    const range = document.createRange();
+    let pos = 0, startSet = false;
+    const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
+      acceptNode(n) {
+        if (n.nodeType === 3) return NodeFilter.FILTER_ACCEPT;
+        if (n.nodeName === 'BR') return NodeFilter.FILTER_ACCEPT;
+        return NodeFilter.FILTER_SKIP;
+      },
+    });
+    let node = walker.nextNode();
+    while (node) {
+      const len = node.nodeType === 3 ? node.nodeValue.length : 1; // <br> == 1
+      const nextPos = pos + len;
+      if (!startSet && start <= nextPos) {
+        if (node.nodeType === 3) range.setStart(node, Math.max(0, start - pos));
+        else range.setStartBefore(node);
+        startSet = true;
+      }
+      if (startSet && end <= nextPos) {
+        if (node.nodeType === 3) range.setEnd(node, Math.max(0, end - pos));
+        else range.setEndAfter(node);
+        return range;
+      }
+      pos = nextPos;
+      node = walker.nextNode();
+    }
+    if (startSet) { range.setEnd(editor, editor.childNodes.length); return range; }
+  } catch (_) { /* fall through */ }
+  return null;
 }
 function highlightTTSRange(start, end, type) {
+  if (ttsHighlightsSupported) {
+    const range = ttsRangeAtOffsets(start, end);
+    ttsHighlightSentence.clear(); ttsHighlightWord.clear();
+    if (range) (type === 'word' ? ttsHighlightWord : ttsHighlightSentence).add(range);
+    return;
+  }
+  // Fallback: rewrite innerHTML (destroys formatting for this session — restored on stop).
   const text = plainText();
   const before = escapeHtml(text.slice(0, start)).replace(/\n/g,'<br>');
   const mid = escapeHtml(text.slice(start, end));
@@ -1269,11 +1347,36 @@ function highlightTTSRange(start, end, type) {
   const cls = type === 'word' ? 'tts-word-highlight' : 'tts-sentence-highlight';
   editor.innerHTML = before + `<mark class="${cls}" data-tts-current="1">${mid}</mark>` + after;
 }
-function clearTTSHighlight() { setEditorText(plainText()); }
+function clearTTSHighlight() {
+  if (ttsHighlightsSupported) {
+    ttsHighlightSentence.clear();
+    ttsHighlightWord.clear();
+    return;
+  }
+  // Fallback: restore the pre-play markup verbatim rather than rebuilding from plainText,
+  // which would replace bold/italic/tables with <br>-only text.
+  if (ttsPrePlayHtml !== null) {
+    editor.innerHTML = ttsPrePlayHtml;
+    ttsPrePlayHtml = null;
+    if (typeof updateLineNumbers === 'function') updateLineNumbers();
+    if (typeof updateStats === 'function') updateStats();
+  }
+}
 function scrollToTTSRange(offset) {
   requestAnimationFrame(() => {
-    const mark = editor.querySelector('mark[data-tts-current="1"]');
-    if (mark) { editorScroll.scrollTo({ top: Math.max(0, mark.offsetTop - editorScroll.clientHeight/2 + mark.offsetHeight/2), behavior:'smooth' }); return; }
+    if (ttsHighlightsSupported) {
+      const range = ttsRangeAtOffsets(offset, offset + 1);
+      if (range) {
+        const rect = range.getBoundingClientRect();
+        const editorRect = editor.getBoundingClientRect();
+        const top = editorScroll.scrollTop + (rect.top - editorRect.top);
+        editorScroll.scrollTo({ top: Math.max(0, top - editorScroll.clientHeight/2 + rect.height/2), behavior:'smooth' });
+        return;
+      }
+    } else {
+      const mark = editor.querySelector('mark[data-tts-current="1"]');
+      if (mark) { editorScroll.scrollTo({ top: Math.max(0, mark.offsetTop - editorScroll.clientHeight/2 + mark.offsetHeight/2), behavior:'smooth' }); return; }
+    }
     const text = plainText();
     const linesBefore = text.slice(0, offset).split('\n').length;
     const lh = parseFloat(getComputedStyle(editor).lineHeight) || 28;
@@ -1281,9 +1384,11 @@ function scrollToTTSRange(offset) {
   });
 }
 
-// Speak short text (for reminders)
+// Speak short text (for reminders). Never interrupts an active document TTS — the reminder
+// fires the notification and skips its voice announcement in that case, since cancelling
+// speechSynthesis mid-utterance both cuts the user off and used to race the doc loop.
 function speakShort(text) {
-  speechSynthesis.cancel();
+  if (ttsActive || speechSynthesis.speaking || speechSynthesis.pending) return;
   const utt = new SpeechSynthesisUtterance(text);
   utt.rate = parseFloat(document.getElementById('tts-speed').value) || 1;
   speechSynthesis.speak(utt);

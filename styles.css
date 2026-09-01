@@ -144,6 +144,8 @@ body { background: var(--bg); color: var(--text); font-family: inherit; transiti
 #editor[dir="rtl"] { text-align: right; }
 .tts-sentence-highlight { background: var(--highlight-sentence); border-radius: 3px; }
 .tts-word-highlight { background: var(--highlight-word); border-radius: 2px; }
+::highlight(wf-tts-sentence) { background-color: var(--highlight-sentence); }
+::highlight(wf-tts-word) { background-color: var(--highlight-word); }
 .find-highlight { background: var(--find-highlight); border-radius: 2px; }
 .find-current-highlight { background: var(--find-current); border-radius: 2px; outline: 2px solid orange; }
 table.wf-table { border-collapse: collapse; width: 100%; margin: 8px 0; }
